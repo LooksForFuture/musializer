@@ -1,0 +1,7 @@
+## Raylib
+For raylib, go to the src/ directory, and build with:
+```
+make PLATFORM=PLATFORM_DESKTOP RAYLIB_LIBTYPE=SHARED #To make the dynamic shared version.
+```
+Then, copy the generated libraylib.so.600 file,
+to the project's bin directory.
