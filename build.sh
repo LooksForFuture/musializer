@@ -8,4 +8,4 @@ LIBS="-lglfw -lX11 -lXi -lXrandr -lm -ldl -lGL -lopenal \
 
 mkdir -p bin/
 cc $CFLAGS -o bin/libplug.so -fPIC -shared src/plug.c bin/libraylib.so.600 $LIBS
-cc $CFLAGS -o bin/musializer src/main.c bin/libraylib.so.600 $LIBS
+cc $CFLAGS -o bin/musializer src/main.c src/plug.c bin/libraylib.so.600 $LIBS

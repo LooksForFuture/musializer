@@ -23,15 +23,19 @@ char *shift_args(int *argc, char ***argv)
 	return result;
 }
 
+static struct Plug plug = {0};
+
+#ifdef HOTRELOAD
 static const char *libplug_file_name = "libplug.so";
 static void *libplug = NULL;
-static Plug_HelloFunc plug_hello = NULL;
-static Plug_InitFunc plug_init = NULL;
-static Plug_ShutdownFunc plug_shutdown = NULL;
-static Plug_UpdateFunc plug_update = NULL;
+#define PLUG_FUNC(name) static name##_sig *name = NULL
+#else
+#define PLUG_FUNC(name) name##_sig name
+#endif
+LIST_OF_PLUGS(PLUG_FUNC);
+#undef PLUG_FUNC
 
-static Plug plug = {0};
-
+#ifdef HOTRELOAD
 bool reload_plugin(void)
 {
 	void *symbol = NULL;
@@ -43,21 +47,25 @@ bool reload_plugin(void)
 	libplug = dlopen(libplug_file_name, RTLD_NOW);
 
 	if (libplug == NULL) {
-		fprintf(stderr, "ERROR: Could not load %s: %s",
+		fprintf(stderr, "ERROR: Could not load %s: %s\n",
 			libplug_file_name, dlerror());
 		return false;
 	}
 
-	symbol = dlsym(libplug, "plug_hello");
-	if (symbol == NULL) {
-		fprintf(stderr, "ERROR: Could not find plug_hello"
-			" symbol in %s: %s",
-			libplug_file_name, dlerror());
-		goto error;
-	}
-	memcpy(&plug_hello, &symbol, sizeof(plug_hello));
-	plug_hello();
+#define PLUG_FUNC(name) \
+	symbol = dlsym(libplug, #name); \
+	if (symbol == NULL) { \
+		fprintf(stderr, "ERROR: Could not find "#name \
+			" symbol in %s: %s\n", \
+			libplug_file_name, dlerror()); \
+		goto error; \
+	} \
+	memcpy(&name, &symbol, sizeof(name))
 
+	LIST_OF_PLUGS(PLUG_FUNC);
+#undef PLUG_FUNC
+
+	/*
 	symbol = dlsym(libplug, "plug_init");
 	if (symbol == NULL) {
 		fprintf(stderr, "ERROR: Could not find plug_init"
@@ -84,17 +92,26 @@ bool reload_plugin(void)
 		goto error;
 	}
 	memcpy(&plug_update, &symbol, sizeof(plug_update));
+	*/
 
 	return true;
 
 error:
 	dlclose(libplug);
+#define PLUG_FUNC(name) name = false
+	LIST_OF_PLUGS(PLUG_FUNC);
+#undef PLUG_FUNC
+	/*
 	plug_hello = false;
 	plug_init = false;
 	plug_shutdown = false;
 	plug_update = false;
+	*/
 	return false;
 }
+#else
+#define reload_plugin() true
+#endif
 
 int main(int argc, char **argv)
 {
@@ -115,6 +132,11 @@ int main(int argc, char **argv)
 	InitAudioDevice();
 
 	plug.music = LoadMusicStream(file_path);
+	printf("music.frameCount = %u\n", plug.music.frameCount);
+	printf("music.stream.sampleRate = %u\n", plug.music.stream.sampleRate);
+	printf("music.stream.sampleSize = %u\n", plug.music.stream.sampleSize);
+	printf("music.stream.channels = %u\n", plug.music.stream.channels);
+
 	SetMusicVolume(plug.music, 0.35f);
 	PlayMusicStream(plug.music);
 	plug_init(&plug);
@@ -122,6 +144,10 @@ int main(int argc, char **argv)
 		if (IsKeyPressed(KEY_R)) {
 			if (!reload_plugin()) return 1;
 			plug_init(&plug);
+		}
+
+		if (IsKeyPressed(KEY_Q)) {
+			SeekMusicStream(plug.music, 0.0f);
 		}
 		plug_update(&plug);
 	}

@@ -44,11 +44,11 @@ float amp(float complex z)
 	return a;
 }
 
-void callback(void *bufferData, unsigned int frames)
+void callback(void *buffer_data, unsigned int frames)
 {
 	if (frames > N) frames = N;
 
-	Frame *fs = bufferData;
+	Frame *fs = buffer_data;
 	for (size_t i = 0; i < frames; i++) {
 		in[i] = fs[i].left;
 	}
@@ -59,23 +59,19 @@ void plug_hello(void)
 	printf("Plug says Hello\n");
 }
 
-void plug_init(Plug *plug)
+void plug_init(struct Plug *plug)
 {
-	printf("music.frameCount = %u\n", plug->music.frameCount);
-	printf("music.stream.sampleRate = %u\n", plug->music.stream.sampleRate);
-	printf("music.stream.sampleSize = %u\n", plug->music.stream.sampleSize);
-	printf("music.stream.channels = %u\n", plug->music.stream.channels);
 	assert(plug->music.stream.sampleSize == 32);
 	assert(plug->music.stream.channels == 2);
 	AttachAudioStreamProcessor(plug->music.stream, callback);
 }
 
-void plug_shutdown(Plug *plug)
+void plug_shutdown(struct Plug *plug)
 {
 	DetachAudioStreamProcessor(plug->music.stream, callback);
 }
 
-void plug_update(Plug *plug)
+void plug_update(struct Plug *plug)
 {
 	UpdateMusicStream(plug->music);
 
@@ -121,7 +117,8 @@ void plug_update(Plug *plug)
 		a /= (size_t)f1 - (size_t)f + 1;
 		float t = a/max_amp;
 		DrawRectangle(m * cell_width, h/2 - h/2*t,
-			      cell_width, h/2 * t, GREEN);
+			      cell_width, h/2 * t, BLUE);
+		/*DrawCircle(m * cell_width, h/2, h/2 * t, BLUE);*/
 		m++;
 	}
 
