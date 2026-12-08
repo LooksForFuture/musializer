@@ -4,12 +4,14 @@
 #include <complex.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #define N (1<<14)
 
 static float in[N];
 static float complex out[N];
 static float max_amp = 0.0f;
+static unsigned int channel_count = 0;
 
 typedef struct {
 	float left;
@@ -46,11 +48,16 @@ float amp(float complex z)
 
 void callback(void *buffer_data, unsigned int frames)
 {
+	float *frame = buffer_data;
 	if (frames > N) frames = N;
 
-	Frame *fs = buffer_data;
-	for (size_t i = 0; i < frames; i++) {
-		in[i] = fs[i].left;
+	memmove(in, in + frames, (N - frames) * sizeof(in[0]));
+	for (size_t i = 0; i < frames; i++, frame+=channel_count) {
+		float val = 0;
+		for (size_t j = 0; j < channel_count; j++) {
+			val += frame[j];
+		}
+		in[i+frames] = val / channel_count;
 	}
 }
 
@@ -61,8 +68,7 @@ void plug_hello(void)
 
 void plug_init(struct Plug *plug)
 {
-	assert(plug->music.stream.sampleSize == 32);
-	assert(plug->music.stream.channels == 2);
+	channel_count = plug->music.stream.channels;
 	AttachAudioStreamProcessor(plug->music.stream, callback);
 }
 
@@ -81,10 +87,33 @@ void plug_update(struct Plug *plug)
 		else ResumeMusicStream(plug->music);
 	} else if (IsKeyPressed(KEY_LEFT)) {
 		SeekMusicStream(plug->music,
-				GetMusicTimePlayed(plug->music) - 5);
+				GetMusicTimePlayed(plug->music)-5);
 	} else if (IsKeyPressed(KEY_RIGHT)) {
 		SeekMusicStream(plug->music,
-				GetMusicTimePlayed(plug->music) + 5);
+				GetMusicTimePlayed(plug->music)+5);
+	}
+
+	if (IsFileDropped()) {
+		FilePathList dropped_files = LoadDroppedFiles();
+		printf("NEW FILES JUST DROPPED\n");
+		for (unsigned int i = 0; i < dropped_files.count; i++) {
+			printf("\t%s\n", dropped_files.paths[i]);
+		}
+		printf("\n");
+
+		const char *file_path = dropped_files.paths[0];
+		Music new_music = LoadMusicStream(file_path);
+		if (IsMusicValid(new_music)) {
+			PlayMusicStream(new_music);
+			if (!IsMusicStreamPlaying(plug->music))
+				PauseMusicStream(new_music);
+			UnloadMusicStream(plug->music);
+			plug->music = new_music;
+			memset(in, 0, sizeof(in));
+			AttachAudioStreamProcessor(new_music.stream, callback);
+		}
+
+		UnloadDroppedFiles(dropped_files);
 	}
 
 	BeginDrawing();
